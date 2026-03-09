@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post Internship - Smart Internship Portal</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav>
+        <div class="logo">SMART INTERN</div>
+        <ul class="nav-links">
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="postInternship.html">Post Internship</a></li>
+        </ul>
+        <button onclick="logout()" class="btn btn-primary" style="width: auto; padding: 0.5rem 1rem;">Logout</button>
+    </nav>
+
+    <div class="auth-container">
+        <div class="auth-card glass fade-in" style="max-width: 600px;">
+            <h2>Post Internship</h2>
+            <form id="postForm">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label>Internship Role</label>
+                        <input type="text" id="role" required placeholder="Frontend Developer">
+                    </div>
+                    <div class="form-group">
+                        <label>Location</label>
+                        <input type="text" id="location" required placeholder="Remote / Mumbai">
+                    </div>
+                    <div class="form-group">
+                        <label>Duration</label>
+                        <input type="text" id="duration" required placeholder="3 Months">
+                    </div>
+                    <div class="form-group">
+                        <label>Stipend</label>
+                        <input type="text" id="stipend" required placeholder="₹15,000 / Month">
+                    </div>
+                    <div class="form-group">
+                        <label>Internship Type</label>
+                        <select id="type">
+                            <option value="Onsite">Onsite</option>
+                            <option value="Remote">Remote</option>
+                            <option value="Hybrid">Hybrid</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Required Skills (Comma separated)</label>
+                        <input type="text" id="skills" required placeholder="React, Node.js, CSS">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea id="description" rows="4" placeholder="Brief about the internship..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Post Internship</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        const user = JSON.parse(localStorage.getItem('userInfo'));
+        if (!user || user.role !== 'Company') window.location.href = 'login.html';
+
+        document.getElementById('postForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const role = document.getElementById('role').value;
+            const location = document.getElementById('location').value;
+            const duration = document.getElementById('duration').value;
+            const stipend = document.getElementById('stipend').value;
+            const type = document.getElementById('type').value;
+            const requiredSkills = document.getElementById('skills').value.split(',').map(s => s.trim());
+            const description = document.getElementById('description').value;
+            
+            try {
+                const res = await fetch('http://localhost:5000/api/internships', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${user.token}`
+                    },
+                    body: JSON.stringify({ role, location, duration, stipend, requiredSkills, type, description })
+                });
+                
+                if (res.ok) {
+                    alert('Internship posted successfully!');
+                    window.location.href = 'dashboard.html';
+                } else {
+                    const data = await res.json();
+                    alert(data.message);
+                }
+            } catch (err) {
+                alert('Server Error');
+            }
+        });
+
+        function logout() {
+            localStorage.removeItem('userInfo');
+            window.location.href = 'login.html';
+        }
+    </script>
+</body>
+</html>

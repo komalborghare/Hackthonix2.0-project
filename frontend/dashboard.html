@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Smart Internship Portal</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav>
+        <div class="logo">SMART INTERN</div>
+        <ul class="nav-links" id="navLinks">
+            <!-- Dynamic links -->
+        </ul>
+        <div id="userInfo" style="font-weight: 600; color: var(--neon-blue);"></div>
+        <button onclick="logout()" class="btn btn-primary" style="width: auto; padding: 0.5rem 1rem; margin-left: 1rem;">Logout</button>
+    </nav>
+
+    <div class="container fade-in">
+        <div class="dashboard-header">
+            <h1 id="welcomeText">Dashboard</h1>
+            <div id="actionBtnContainer"></div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid">
+            <!-- Stats cards -->
+        </div>
+
+        <div id="mainContent">
+            <!-- Applications or Internships -->
+            <h2 id="sectionTitle" style="margin-bottom: 1.5rem;">Recent Activity</h2>
+            <div id="activityList" class="internships-grid">
+                <!-- Dynamic content -->
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        // Check if logged in
+        const user = JSON.parse(localStorage.getItem('userInfo'));
+        if (!user) window.location.href = 'login.html';
+
+        document.getElementById('userInfo').innerText = user.name;
+        document.getElementById('welcomeText').innerText = `Welcome, ${user.name}`;
+
+        const navLinks = document.getElementById('navLinks');
+        const actionBtnContainer = document.getElementById('actionBtnContainer');
+
+        if (user.role === 'Student') {
+            navLinks.innerHTML = `
+                <li><a href="dashboard.html">Dashboard</a></li>
+                <li><a href="internships.html">Browse Internships</a></li>
+            `;
+            loadStudentDashboard();
+        } else if (user.role === 'Company') {
+            navLinks.innerHTML = `
+                <li><a href="dashboard.html">Dashboard</a></li>
+                <li><a href="postInternship.html">Post Internship</a></li>
+            `;
+            actionBtnContainer.innerHTML = `<button onclick="window.location.href='postInternship.html'" class="btn btn-primary">Post New Internship</button>`;
+            loadCompanyDashboard();
+        }
+
+        async function loadStudentDashboard() {
+            // Load applications
+            try {
+                const res = await fetch('http://localhost:5000/api/applications/student', {
+                    headers: { 'Authorization': `Bearer ${user.token}` }
+                });
+                const apps = await res.json();
+                
+                const statsGrid = document.getElementById('statsGrid');
+                statsGrid.innerHTML = `
+                    <div class="stat-card glass">
+                        <h3>Total Applications</h3>
+                        <div class="value">${apps.length}</div>
+                    </div>
+                    <div class="stat-card glass">
+                        <h3>Accepted</h3>
+                        <div class="value">${apps.filter(a => a.status === 'Accepted').length}</div>
+                    </div>
+                    <div class="stat-card glass">
+                        <h3>Skills Added</h3>
+                        <div class="value" id="skillCount">0</div>
+                    </div>
+                `;
+
+                const activityList = document.getElementById('activityList');
+                document.getElementById('sectionTitle').innerText = 'Your Applications';
+                
+                if (apps.length === 0) {
+                    activityList.innerHTML = '<p>No applications found. <a href="internships.html" style="color: var(--neon-blue);">Start applying!</a></p>';
+                } else {
+                    activityList.innerHTML = apps.map(app => `
+                        <div class="internship-card glass">
+                            <div class="match-badge">${app.skillMatchPercentage || 0}% Match</div>
+                            <h3>${app.internship.role}</h3>
+                            <div class="company-name">${app.internship.companyName}</div>
+                            <div class="internship-info">
+                                <span>📍 ${app.internship.location}</span>
+                                <span>💰 ${app.internship.stipend}</span>
+                            </div>
+                            <div style="margin-top: 1rem; font-weight: bold; color: ${app.status === 'Accepted' ? '#4CAF50' : app.status === 'Rejected' ? '#f44336' : '#ff9800'}">
+                                Status: ${app.status}
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                // Fetch skills
+                const profileRes = await fetch('http://localhost:5000/api/auth/profile', {
+                    headers: { 'Authorization': `Bearer ${user.token}` }
+                });
+                const profile = await profileRes.json();
+                document.getElementById('skillCount').innerText = profile.skills ? profile.skills.length : 0;
+
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function loadCompanyDashboard() {
+            try {
+                const res = await fetch('http://localhost:5000/api/applications/company', {
+                    headers: { 'Authorization': `Bearer ${user.token}` }
+                });
+                const apps = await res.json();
+                
+                const statsGrid = document.getElementById('statsGrid');
+                statsGrid.innerHTML = `
+                    <div class="stat-card glass">
+                        <h3>Total Applications</h3>
+                        <div class="value">${apps.length}</div>
+                    </div>
+                    <div class="stat-card glass">
+                        <h3>Pending Review</h3>
+                        <div class="value">${apps.filter(a => a.status === 'Pending').length}</div>
+                    </div>
+                `;
+
+                const activityList = document.getElementById('activityList');
+                document.getElementById('sectionTitle').innerText = 'Student Applications';
+                
+                if (apps.length === 0) {
+                    activityList.innerHTML = '<p>No applications received yet.</p>';
+                } else {
+                    activityList.innerHTML = apps.map(app => `
+                        <div class="internship-card glass">
+                            <div class="match-badge">${app.skillMatchPercentage || 0}% Match</div>
+                            <h3>${app.student.name}</h3>
+                            <div class="company-name">Applied for: ${app.internship.role}</div>
+                            <div class="skill-tags">
+                                ${app.student.skills.map(s => `<span class="tag">${s}</span>`).join('')}
+                            </div>
+                            <div style="display: flex; gap: 1rem;">
+                                ${app.status === 'Pending' ? `
+                                    <button onclick="updateStatus('${app._id}', 'Accepted')" class="btn btn-primary" style="background: #4CAF50;">Accept</button>
+                                    <button onclick="updateStatus('${app._id}', 'Rejected')" class="btn btn-primary" style="background: #f44336;">Reject</button>
+                                ` : `<div style="font-weight: bold;">Status: ${app.status}</div>`}
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function updateStatus(id, status) {
+            try {
+                const res = await fetch(`http://localhost:5000/api/applications/${id}`, {
+                    method: 'PUT',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${user.token}`
+                    },
+                    body: JSON.stringify({ status })
+                });
+                if (res.ok) {
+                    location.reload();
+                }
+            } catch (err) {
+                alert('Update failed');
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('userInfo');
+            window.location.href = 'login.html';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Internships - Smart Internship Portal</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav>
+        <div class="logo">SMART INTERN</div>
+        <ul class="nav-links">
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="internships.html">Browse Internships</a></li>
+        </ul>
+        <button onclick="logout()" class="btn btn-primary" style="width: auto; padding: 0.5rem 1rem;">Logout</button>
+    </nav>
+
+    <div class="container fade-in">
+        <div class="dashboard-header">
+            <h1>Available Internships</h1>
+            <div class="form-group" style="margin-bottom: 0; width: 300px;">
+                <input type="text" id="searchInput" placeholder="Search by skill or role...">
+            </div>
+        </div>
+
+        <div class="internships-grid" id="internshipList">
+            <!-- Internships will be loaded here -->
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        const user = JSON.parse(localStorage.getItem('userInfo'));
+        if (!user) window.location.href = 'login.html';
+
+        let studentSkills = [];
+        let allInternships = [];
+
+        async function init() {
+            // Get student profile for skills
+            const profileRes = await fetch('http://localhost:5000/api/auth/profile', {
+                headers: { 'Authorization': `Bearer ${user.token}` }
+            });
+            const profile = await profileRes.json();
+            studentSkills = profile.skills || [];
+
+            loadInternships();
+        }
+
+        async function loadInternships() {
+            try {
+                const res = await fetch('http://localhost:5000/api/internships');
+                allInternships = await res.json();
+                renderInternships(allInternships);
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function calculateMatch(reqSkills) {
+            if (!studentSkills.length || !reqSkills.length) return 0;
+            const intersection = reqSkills.filter(skill => studentSkills.includes(skill));
+            return Math.round((intersection.length / reqSkills.length) * 100);
+        }
+
+        function renderInternships(internships) {
+            const list = document.getElementById('internshipList');
+            list.innerHTML = internships.map(intern => {
+                const matchPercent = calculateMatch(intern.requiredSkills);
+                const missingSkills = intern.requiredSkills.filter(s => !studentSkills.includes(s));
+                
+                return `
+                    <div class="internship-card glass">
+                        <div class="match-badge">${matchPercent}% Match</div>
+                        <h3>${intern.role}</h3>
+                        <div class="company-name">${intern.companyName}</div>
+                        <div class="internship-info">
+                            <span>📍 ${intern.location}</span>
+                            <span>⏱️ ${intern.duration}</span>
+                            <span>💰 ${intern.stipend}</span>
+                        </div>
+                        <div class="skill-tags">
+                            ${intern.requiredSkills.map(skill => `
+                                <span class="tag ${studentSkills.includes(skill) ? 'match' : ''}">${skill}</span>
+                            `).join('')}
+                        </div>
+                        
+                        ${missingSkills.length > 0 ? `
+                            <div style="font-size: 0.8rem; margin-bottom: 1rem;">
+                                <div style="color: #ff9800; margin-bottom: 0.3rem;">Missing Skills: ${missingSkills.join(', ')}</div>
+                                <div style="color: var(--neon-blue);">Recommended: ${missingSkills.map(s => `Learn ${s} Course`).join(' | ')}</div>
+                            </div>
+                        ` : ''}
+
+                        <button onclick="apply('${intern._id}', ${matchPercent})" class="btn btn-primary">Apply Now</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function apply(id, matchPercent) {
+            try {
+                const res = await fetch('http://localhost:5000/api/applications', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${user.token}`
+                    },
+                    body: JSON.stringify({ internshipId: id, skillMatchPercentage: matchPercent })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    alert('Application submitted successfully!');
+                } else {
+                    alert(data.message);
+                }
+            } catch (err) {
+                alert('Application failed');
+            }
+        }
+
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = allInternships.filter(i => 
+                i.role.toLowerCase().includes(term) || 
+                i.requiredSkills.some(s => s.toLowerCase().includes(term))
+            );
+            renderInternships(filtered);
+        });
+
+        function logout() {
+            localStorage.removeItem('userInfo');
+            window.location.href = 'login.html';
+        }
+
+        init();
+    </script>
+</body>
+</html>
